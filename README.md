@@ -126,6 +126,10 @@ wsl.exe -d Debian --exec /bin/bash -lc "exec sleep infinity"
 
 It is hidden, has no execution time limit, and is intended to keep Debian running in the background for services such as SSH or Docker.
 
+A second trigger repeats every five minutes indefinitely, so the task can recover after a WSL update or another exit even when its three one-minute failure retries have been exhausted. If the task is already running, the trigger is ignored: it does not restart Debian or create another keepalive process. Recovery does not require a Windows login, but cannot resolve an update that requires a reboot or a hung keepalive process.
+
+To update an existing installation, run **Customisation > WSL > Install WSL Keepalive Task** again under the Windows user who owns Debian. This replaces the existing task definition and starts it if necessary. To intentionally leave Debian stopped for maintenance, disable the task in Task Scheduler first; re-enable and start it afterwards.
+
 When the task is installed for an existing Debian distribution, the script starts it immediately and verifies that it enters the `Running` state. A newly installed distribution may need its first-launch setup before the task can be validated.
 
 During install, the script also prompts for managed WSL firewall rules. All are selected by default:

@@ -2358,7 +2358,9 @@ Function EnsureWslKeepAliveTask {
     $taskArguments = "-d $(GetWslDistributionName) --exec /bin/bash -lc `"exec sleep infinity`""
 
     $action = New-ScheduledTaskAction -Execute $wsl.Source -Argument $taskArguments
-    $trigger = New-ScheduledTaskTrigger -AtStartup -RandomDelay (New-TimeSpan -Seconds 30)
+    $startupTrigger = New-ScheduledTaskTrigger -AtStartup -RandomDelay (New-TimeSpan -Seconds 30)
+    # No repetition duration means recovery continues indefinitely after update-related exits.
+    $recoveryTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Minutes 5)
     $principal = New-ScheduledTaskPrincipal -UserId $taskUser -LogonType S4U -RunLevel Limited
     $settings = New-ScheduledTaskSettingsSet `
         -AllowStartIfOnBatteries `
@@ -2377,10 +2379,10 @@ Function EnsureWslKeepAliveTask {
             -TaskPath "\" `
             -TaskName $taskName `
             -Action $action `
-            -Trigger $trigger `
+            -Trigger @($startupTrigger, $recoveryTrigger) `
             -Principal $principal `
             -Settings $settings `
-            -Description $("Keeps $(GetWslDistributionName) WSL running in the background after startup.") `
+            -Description $("Keeps $(GetWslDistributionName) WSL running after startup and retries every five minutes if it exits.") `
             -Force | Out-Null
 
         if ($existingTask) {

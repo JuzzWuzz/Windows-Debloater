@@ -57,6 +57,7 @@ wsl.exe -d Debian --exec /bin/bash -lc "exec sleep infinity"
 ```
 
 - Keepalive task should have no execution time limit.
+- Keep the startup trigger plus an indefinite five-minute repetition trigger on the same task, with `MultipleInstances IgnoreNew`, so exited tasks recover without duplicate keepalive processes or a Windows login.
 - Existing WSL keepalive tasks should be started and verified after registration; report the Task Scheduler result if they do not enter the `Running` state.
 - WSL install prompts for managed firewall rules, all selected by default:
   - `WSL SSH` on TCP `22`
