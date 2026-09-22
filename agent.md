@@ -27,6 +27,7 @@ Keep the tool practical, explicit, and understandable. It is not intended to be 
 - Registry reverts should be documented as best-effort inverse presets, not as backups.
 - `Apply.reg` disables Game DVR capture flags to prevent `ms-gamingoverlay` prompts after Xbox Game Bar has been removed; `Revert.reg` should carry the inverse values.
 - `Apply.reg` disables the CDP drag tray through `HKCU\Software\Microsoft\Windows\CurrentVersion\CDP\DragTrayEnabled`; `Revert.reg` should carry the inverse value.
+- `Apply.reg` sets `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device\DevicePasswordLessBuildVersion` to DWORD `0` to expose the user name and password checkbox in `netplwiz.exe`; `Revert.reg` resets it to `2`. This does not configure or undo automatic login. Keep the manual README workflow aligned: local administrator account with a password and no Windows Hello methods, set the wake-up sign-in dropdown to Never, then configure startup auto-login through `netplwiz.exe`. Password confirmation stays in Windows dialogs; do not collect or store account passwords in this script.
 - Windows Terminal is the preferred shell host and should remain in the built-in app list with `DefaultRemove = $false`.
 - Do not remove Windows PowerShell 5.1 itself. Hiding/restoring shortcuts, context-menu entries, and Windows Terminal profiles is acceptable; deleting the built-in engine is not.
 

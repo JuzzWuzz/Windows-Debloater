@@ -206,7 +206,39 @@ The registry actions import presets from `RegFiles`:
 
 `Apply.reg` also disables Game DVR capture flags to stop `ms-gamingoverlay` prompts after Xbox Game Bar has been removed, and disables the CDP drag tray.
 
+It sets `DevicePasswordLessBuildVersion` to `0` so the user name and password checkbox is available in `netplwiz.exe`. Automatic login and the sleep sign-in preference are configured manually using the steps below.
+
 `Revert.reg` is not a backup of the machine's previous state. It is a best-effort inverse preset.
+
+## 🔓 Disabling Sign-In Prompts
+
+For this setup, use a **local administrator account with a password set** and **no Windows Hello sign-in methods enabled**, including PIN, facial recognition, or fingerprint recognition. Keep the account password set after completing these steps; Windows will use it for automatic login.
+
+### Stop Sign-In Prompts After Sleep
+
+1. Open **Settings > Accounts > Sign-in options**. Set an account password if needed and remove any configured Windows Hello sign-in methods.
+2. Under **Additional settings**, find **If you've been away, when should Windows require you to sign in again?**
+3. Change the dropdown from **When PC wakes up from sleep** to **Never**.
+4. Windows will ask you to confirm your account password. Enter it to confirm the change.
+
+### Sign In Automatically At Startup
+
+1. Run **Customisation > Apply Personalisation** to make the user name and password checkbox available.
+2. Run `netplwiz.exe` from the Start menu to open **User Accounts**.
+3. Select the user you want Windows to log in automatically at startup.
+4. Untick **Users must enter a user name and password to use this computer**, then click **Apply**.
+5. In the automatic sign-in prompt, confirm the selected username, enter the account password in both password fields, and click **OK**. Click **OK** to close User Accounts.
+6. Restart Windows to test startup auto-login, then test a sleep/resume cycle separately.
+
+**Checkbox missing?** Close `netplwiz.exe`, then either run **Customisation > Apply Personalisation** or run this command in **Terminal as administrator**:
+
+```powershell
+reg ADD "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device" /v DevicePasswordLessBuildVersion /t REG_DWORD /d 0 /f
+```
+
+Reopen `netplwiz.exe` and continue with user selection and unticking the checkbox. If the checkbox is still missing, restart Windows and try again.
+
+**Undoing this setup:** Re-enable the checkbox in `netplwiz.exe` to require sign-in at startup, and change the Settings dropdown back to **When PC wakes up from sleep** to require sign-in after sleep. Do this before running **Revert Personalisation**, which resets `DevicePasswordLessBuildVersion` to `2` but does not undo the automatic login configured in `netplwiz.exe`.
 
 ## ⚠️ Safety Notes
 
