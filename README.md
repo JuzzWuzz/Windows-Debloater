@@ -108,15 +108,18 @@ The WSL submenu can:
 
 The install option is idempotent. If the `Debian` distribution already exists, it treats that as success and still reapplies the supporting setup.
 
-WSL install ensures `%UserProfile%\.wslconfig` has a `[wsl2]` section with:
+WSL install ensures `%UserProfile%\.wslconfig` contains the following settings.
 
 ```ini
 [wsl2]
 networkingMode=mirrored
 vmIdleTimeout=86400000
+
+[experimental]
+hostAddressLoopback=true
 ```
 
-Existing unrelated `.wslconfig` content is preserved.
+Install WSL preserves unrelated settings. With mirrored networking, Windows can reach a WSL service through its own LAN IPv4 address or a hostname that resolves to that address. If setup changes the file while WSL is running, save your work in all distributions, manually run `wsl --shutdown`, then reopen your distribution. [Microsoft WSL configuration reference](https://learn.microsoft.com/en-us/windows/wsl/wsl-config#experimental-settings)
 
 The keepalive task runs as the current Windows user at startup, with a short startup delay so WSL has time to become available:
 

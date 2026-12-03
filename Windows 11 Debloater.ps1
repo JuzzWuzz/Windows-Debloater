@@ -2232,70 +2232,72 @@ Function EnsureWslFirewallRules {
 
 Function EnsureWslConfiguration {
     $wslConfigPath = Join-Path $env:USERPROFILE ".wslconfig"
-    $wslSettings = [ordered]@{
-        networkingMode = "mirrored"
-        vmIdleTimeout = "86400000"
+    $sections = [ordered]@{
+        wsl2 = [ordered]@{ networkingMode = "mirrored"; vmIdleTimeout = "86400000" }
+        experimental = [ordered]@{ hostAddressLoopback = "true" }
     }
 
     $lines = New-Object "System.Collections.Generic.List[string]"
+    $encoding = [System.Text.UTF8Encoding]::new($false, $true)
     if (Test-Path -LiteralPath $wslConfigPath -PathType Leaf) {
-        Get-Content -LiteralPath $wslConfigPath | ForEach-Object { [void]$lines.Add($_) }
+        $reader = [System.IO.StreamReader]::new($wslConfigPath, $encoding, $true)
+        try {
+            while ($null -ne ($line = $reader.ReadLine())) {
+                $lines.Add($line)
+            }
+            $encoding = $reader.CurrentEncoding
+        } finally {
+            $reader.Dispose()
+        }
     }
 
     $changed = $false
-    $wsl2SectionIndex = -1
-    for ($index = 0; $index -lt $lines.Count; $index++) {
-        if ($lines[$index] -match '^\s*\[wsl2\]\s*$') {
-            $wsl2SectionIndex = $index
-            break
-        }
-    }
-
-    if ($wsl2SectionIndex -eq -1) {
-        if (($lines.Count -gt 0) -and ($lines[$lines.Count - 1] -ne "")) {
-            [void]$lines.Add("")
-        }
-
-        [void]$lines.Add("[wsl2]")
-        foreach ($settingName in $wslSettings.Keys) {
-            [void]$lines.Add("$settingName=$($wslSettings[$settingName])")
-        }
-        $changed = $true
-    } else {
-        $wsl2SectionEnd = $lines.Count
-        for ($index = $wsl2SectionIndex + 1; $index -lt $lines.Count; $index++) {
-            if ($lines[$index] -match '^\s*\[[^\]]+\]\s*$') {
-                $wsl2SectionEnd = $index
-                break
+    foreach ($section in $sections.Keys) {
+        $settings = $sections[$section]
+        $seen = @{}
+        $insertAt = -1
+        $inSection = $false
+        for ($index = 0; $index -lt $lines.Count; $index++) {
+            $line = $lines[$index]
+            if ($line -match '^\s*\[([^\]]+)\]\s*(?:[#;].*)?$') {
+                $inSection = $Matches[1] -eq $section
+                if ($inSection) { $insertAt = $index + 1 }
+                continue
             }
-        }
-
-        foreach ($settingName in $wslSettings.Keys) {
-            $settingValue = $wslSettings[$settingName]
-            $settingLine = "$settingName=$settingValue"
-            $settingIndex = -1
-            $escapedSettingName = [regex]::Escape($settingName)
-
-            for ($index = $wsl2SectionIndex + 1; $index -lt $wsl2SectionEnd; $index++) {
-                if ($lines[$index] -match "^\s*$escapedSettingName\s*=") {
-                    $settingIndex = $index
-                    break
+            if (!$inSection) { continue }
+            $insertAt = $index + 1
+            if ($line -notmatch '^(\s*([^\s=;#]+)\s*=\s*)([^#;]*?)(\s*(?:[#;].*)?)$') { continue }
+            $key = $Matches[2]
+            if (!$settings.Contains($key)) { continue }
+            if ($seen.ContainsKey($key)) {
+                $lines.RemoveAt($index)
+                $insertAt = $index
+                $index--
+                $changed = $true
+            } else {
+                $seen[$key] = $true
+                if ($Matches[3] -ne $settings[$key]) {
+                    $lines[$index] = $Matches[1] + $settings[$key] + $Matches[4]
+                    $changed = $true
                 }
             }
-
-            if ($settingIndex -eq -1) {
-                $lines.Insert($wsl2SectionEnd, $settingLine)
-                $wsl2SectionEnd++
-                $changed = $true
-            } elseif ($lines[$settingIndex] -ne $settingLine) {
-                $lines[$settingIndex] = $settingLine
+        }
+        if ($insertAt -lt 0) {
+            if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -ne "") { $lines.Add("") }
+            $lines.Add("[$section]")
+            $insertAt = $lines.Count
+        }
+        foreach ($key in $settings.Keys) {
+            if (!$seen.ContainsKey($key)) {
+                $lines.Insert($insertAt, "$key=$($settings[$key])")
+                $insertAt++
                 $changed = $true
             }
         }
     }
 
     if ($changed) {
-        Set-Content -LiteralPath $wslConfigPath -Value $lines -Encoding ASCII
+        [System.IO.File]::WriteAllLines($wslConfigPath, $lines, $encoding)
         Write-Host $("WSL configuration updated at $wslConfigPath") -ForegroundColor "Green"
     } else {
         Write-Host "WSL configuration already contains the expected settings" -ForegroundColor "Green"
@@ -2486,13 +2488,11 @@ Function InstallWsl {
             Write-Host "Script is nerfed, skipping"
         } else {
             $wslConfigChanged = EnsureWslConfiguration
+            if ($wslConfigChanged) {
+                Write-Host "If WSL is running, save your work, run wsl --shutdown manually, then reopen your distribution to apply the settings." -ForegroundColor Yellow
+            }
             $wsl = Get-Command wsl.exe -ErrorAction SilentlyContinue
             if ($wsl) {
-                if ($wslConfigChanged) {
-                    Write-Host "Shutting down WSL so configuration is picked up on next launch..."
-                    InvokeWsl @("--shutdown") | Out-Null
-                }
-
                 $distributionName = GetWslDistributionName
                 $wslReady = $false
                 $freshInstall = $false
